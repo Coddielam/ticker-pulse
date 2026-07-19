@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { IntervalSelector } from '#/components/IntervalSelector'
 import { NewsPanel } from '#/components/NewsPanel'
@@ -9,20 +9,114 @@ import {
   getLatestPrice,
   getNewsForDate,
   getPriceSeries,
+  type NewsItem,
+  type PricePoint,
   type TimeInterval,
 } from '#/data/ticker'
+import { getTickerNews, getTickerSeries } from '#/server/ticker.functions'
 
-export const Route = createFileRoute('/')({ component: Home })
+export const Route = createFileRoute('/')({
+  loader: async () => {
+    const [seriesResult, newsResult] = await Promise.all([
+      getTickerSeries({ data: { interval: '1M' } }),
+      getTickerNews({ data: { date: null } }),
+    ])
+    return { seriesResult, newsResult }
+  },
+  component: Home,
+})
 
 function Home() {
+  const initial = Route.useLoaderData()
   const [interval, setInterval] = useState<TimeInterval>('1M')
   const [activeDate, setActiveDate] = useState<string | null>(null)
+  const [series, setSeries] = useState<PricePoint[]>(initial.seriesResult.series)
+  const [change, setChange] = useState(initial.seriesResult.change)
+  const [newsItems, setNewsItems] = useState<NewsItem[]>(initial.newsResult.items)
+  const [focusedDate, setFocusedDate] = useState<string | null>(
+    initial.newsResult.focusedDate,
+  )
+  const [isFallback, setIsFallback] = useState(initial.newsResult.isFallback)
+  const [source, setSource] = useState(initial.seriesResult.source)
+  const [warning, setWarning] = useState<string | undefined>(
+    initial.seriesResult.warning ?? initial.newsResult.warning,
+  )
+  const [loadingSeries, setLoadingSeries] = useState(false)
+  const [loadingNews, setLoadingNews] = useState(false)
+  const skipInitialSeries = useRef(true)
+  const skipInitialNews = useRef(true)
 
-  const series = useMemo(() => getPriceSeries(interval), [interval])
-  const latest = useMemo(() => getLatestPrice(interval), [interval])
-  const change = useMemo(() => getChange(interval), [interval])
-  const news = useMemo(() => getNewsForDate(activeDate), [activeDate])
+  useEffect(() => {
+    if (skipInitialSeries.current && interval === '1M') {
+      skipInitialSeries.current = false
+      return
+    }
 
+    let cancelled = false
+    setLoadingSeries(true)
+
+    void getTickerSeries({ data: { interval } })
+      .then((result) => {
+        if (cancelled) return
+        setSeries(result.series)
+        setChange(result.change)
+        setSource(result.source)
+        setWarning(result.warning)
+      })
+      .catch(() => {
+        if (cancelled) return
+        const fallback = getPriceSeries(interval)
+        setSeries(fallback)
+        setChange(getChange(interval))
+        setSource('mock')
+        setWarning('Unable to load live prices. Showing mock data.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSeries(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [interval])
+
+  useEffect(() => {
+    if (skipInitialNews.current && activeDate === null) {
+      skipInitialNews.current = false
+      return
+    }
+
+    let cancelled = false
+    const handle = window.setTimeout(() => {
+      setLoadingNews(true)
+      void getTickerNews({ data: { date: activeDate } })
+        .then((result) => {
+          if (cancelled) return
+          setNewsItems(result.items)
+          setFocusedDate(result.focusedDate)
+          setIsFallback(result.isFallback)
+          if (result.warning) setWarning(result.warning)
+        })
+        .catch(() => {
+          if (cancelled) return
+          const fallback = getNewsForDate(activeDate)
+          setNewsItems(fallback.items)
+          setFocusedDate(fallback.focusedDate)
+          setIsFallback(fallback.isFallback)
+          setWarning('Unable to load live news. Showing mock coverage.')
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingNews(false)
+        })
+    }, activeDate ? 180 : 0)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(handle)
+    }
+  }, [activeDate])
+
+  const latest = series[series.length - 1] ?? getLatestPrice(interval)
   const isUp = change.absolute >= 0
 
   return (
@@ -42,7 +136,10 @@ function Home() {
 
         <div className="hero__quote">
           <p className="hero__price">
-            ${latest.price.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            $
+            {latest.price.toLocaleString('en-US', {
+              minimumFractionDigits: 2,
+            })}
           </p>
           <p className={isUp ? 'hero__change is-up' : 'hero__change is-down'}>
             {isUp ? '+' : ''}
@@ -50,10 +147,18 @@ function Home() {
             {change.percent.toFixed(2)}%) · {interval}
           </p>
           <p className="hero__exchange">
-            {TICKER.exchange} · {TICKER.currency}
+            {TICKER.exchange} · {TICKER.currency} ·{' '}
+            {source === 'massive' ? 'Massive' : 'Mock data'}
+            {loadingSeries || loadingNews ? ' · Updating…' : ''}
           </p>
         </div>
       </section>
+
+      {warning ? (
+        <p className="data-banner" role="status">
+          {warning}
+        </p>
+      ) : null}
 
       <section className="chart-section">
         <div className="chart-section__bar">
@@ -74,9 +179,9 @@ function Home() {
       </section>
 
       <NewsPanel
-        items={news.items}
-        focusedDate={news.focusedDate}
-        isFallback={news.isFallback}
+        items={newsItems}
+        focusedDate={focusedDate}
+        isFallback={isFallback}
         hasCrosshairFocus={activeDate !== null}
       />
     </main>

@@ -143,6 +143,16 @@ body {
   font-size: 0.85rem;
 }
 
+.data-banner {
+  margin: 0 0 1.25rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgba(179, 58, 58, 0.25);
+  background: rgba(179, 58, 58, 0.08);
+  color: #7a2c2c;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
 .chart-section {
   animation: rise-in 0.75s ease-out 0.08s both;
   margin-bottom: 2rem;
