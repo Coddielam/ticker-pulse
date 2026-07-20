@@ -1,14 +1,13 @@
+import { useEffect, useState } from 'react'
 import type { NewsItem } from '#/data/ticker'
+import { getTickerNews } from '#/server/ticker.functions'
 
 type Props = {
-  items: NewsItem[]
-  focusedDate: string | null
-  isFallback: boolean
-  hasCrosshairFocus: boolean
+  ticker: string
+  date: string
 }
 
-function formatDisplayDate(date: string | null): string {
-  if (!date) return 'Latest'
+function formatDisplayDate(date: string): string {
   return new Date(`${date}T12:00:00`).toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
@@ -17,33 +16,68 @@ function formatDisplayDate(date: string | null): string {
   })
 }
 
-export function NewsPanel({
-  items,
-  focusedDate,
-  isFallback,
-  hasCrosshairFocus,
-}: Props) {
-  const caption = hasCrosshairFocus
-    ? isFallback
-      ? `Nearest coverage · ${formatDisplayDate(focusedDate)}`
-      : `Coverage · ${formatDisplayDate(focusedDate)}`
-    : 'Most recent news'
+export function NewsPanel({ ticker, date }: Props) {
+  const [items, setItems] = useState<NewsItem[]>([])
+  const [focusedDate, setFocusedDate] = useState(date)
+  const [isFallback, setIsFallback] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [warning, setWarning] = useState<string | undefined>()
+
+  useEffect(() => {
+    let cancelled = false
+    const handle = window.setTimeout(() => {
+      setLoading(true)
+      void getTickerNews({ data: { ticker, date } })
+        .then((result) => {
+          if (cancelled) return
+          setItems(result.items)
+          setFocusedDate(result.focusedDate)
+          setIsFallback(result.isFallback)
+          setWarning(result.warning)
+        })
+        .catch(() => {
+          if (cancelled) return
+          setItems([])
+          setFocusedDate(date)
+          setIsFallback(true)
+          setWarning('Unable to load news for this date.')
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false)
+        })
+    }, 160)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(handle)
+    }
+  }, [ticker, date])
+
+  const caption = isFallback
+    ? `Nearest coverage · ${formatDisplayDate(focusedDate)}`
+    : `Coverage · ${formatDisplayDate(focusedDate)}`
 
   return (
     <section className="news-panel" aria-live="polite">
       <header className="news-panel__header">
         <div>
-          <p className="news-panel__eyebrow">Market desk</p>
+          <p className="news-panel__eyebrow">Market desk · {ticker}</p>
           <h2 className="news-panel__title">{caption}</h2>
         </div>
         <p className="news-panel__hint">
-          {hasCrosshairFocus
-            ? 'Hover the chart to scrub the timeline'
-            : 'Move across the chart to focus a date'}
+          {loading
+            ? 'Fetching stories…'
+            : 'News follows the chart crosshair date'}
         </p>
       </header>
 
-      {items.length === 0 ? (
+      {warning ? (
+        <p className="news-panel__warning" role="status">
+          {warning}
+        </p>
+      ) : null}
+
+      {!loading && items.length === 0 ? (
         <p className="news-empty">No stories for this date.</p>
       ) : (
         <ul className="news-list">
@@ -55,14 +89,10 @@ export function NewsPanel({
             >
               <div className="news-item__meta">
                 <span className="news-item__source">{item.source}</span>
-                <span
-                  className={`news-item__sentiment is-${item.sentiment}`}
-                >
+                <span className={`news-item__sentiment is-${item.sentiment}`}>
                   {item.sentiment}
                 </span>
-                <time dateTime={item.date}>
-                  {formatDisplayDate(item.date)}
-                </time>
+                <time dateTime={item.date}>{formatDisplayDate(item.date)}</time>
               </div>
               <h3 className="news-item__headline">{item.headline}</h3>
               <p className="news-item__summary">{item.summary}</p>

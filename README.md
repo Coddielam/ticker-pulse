@@ -1,24 +1,37 @@
 # Ticker Pulse
 
-Single-page ticker performance viewer built with **TanStack Start**, **React**, **TypeScript**, and **Recharts**.
+Search any US ticker, then scrub an interactive Recharts chart with date-linked Massive news.
 
 ## Features
 
-- Interactive line chart for **NVDA** across intervals (`1D`, `1W`, `1M`, `3M`, `1Y`, `ALL`)
-- Crosshair cursor (vertical + horizontal) while hovering the chart
-- News panel synced to the active crosshair date
-- Falls back to the most recent stories when the crosshair is inactive
+- Google-like home search at `/`
+- Ticker detail pages at `/$ticker`
+- Interactive line chart across intervals (`1D`, `1W`, `1M`, `3M`, `1Y`, `ALL`)
+- `NewsPanel` accepts `{ ticker, date }` and loads news itself
+- Massive Stocks Basic integration with caching + mock fallbacks
 
-Price and news data are mocked locally in `src/data/ticker.ts` so the app runs without API keys.
+## Massive setup (manual)
+
+1. Create a free **Stocks Basic** account at [massive.com/dashboard/signup](https://massive.com/dashboard/signup)
+2. Copy an API key from [massive.com/dashboard/api-keys](https://massive.com/dashboard/api-keys)
+3. Locally:
+
+```bash
+cp .env.example .env
+# set MASSIVE_API_KEY=your_key_here
+```
+
+4. Restart the dev server
 
 ## Getting started
 
 ```bash
 npm install
+cp .env.example .env
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000), search a ticker, then open a result.
 
 ## Scripts
 
@@ -33,7 +46,11 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ```
 src/
-  components/     Chart, interval controls, news panel
-  data/ticker.ts  Mock prices + dated news
-  routes/         TanStack file routes
+  components/                 Chart, interval controls, self-fetching NewsPanel
+  data/ticker.ts              Types + mock prices/news/search catalog
+  lib/massive.server.ts       Massive REST client + cache + fallbacks
+  server/ticker.functions.ts  TanStack server functions
+  routes/
+    index.tsx                 Search home
+    $ticker.tsx               Ticker performance page
 ```

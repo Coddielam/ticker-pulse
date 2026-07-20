@@ -1,84 +1,152 @@
-import { useMemo, useState } from 'react'
-import { createFileRoute } from '@tanstack/react-router'
-import { IntervalSelector } from '#/components/IntervalSelector'
-import { NewsPanel } from '#/components/NewsPanel'
-import { TickerChart } from '#/components/TickerChart'
-import {
-  TICKER,
-  getChange,
-  getLatestPrice,
-  getNewsForDate,
-  getPriceSeries,
-  type TimeInterval,
-} from '#/data/ticker'
+import { useEffect, useId, useState } from 'react'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import type { TickerSearchHit } from '#/data/ticker'
+import { searchTickerSymbols } from '#/server/ticker.functions'
 
-export const Route = createFileRoute('/')({ component: Home })
+export const Route = createFileRoute('/')({
+  component: SearchHome,
+})
 
-function Home() {
-  const [interval, setInterval] = useState<TimeInterval>('1M')
-  const [activeDate, setActiveDate] = useState<string | null>(null)
+function SearchHome() {
+  const navigate = useNavigate()
+  const inputId = useId()
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<TickerSearchHit[]>([])
+  const [loading, setLoading] = useState(false)
+  const [warning, setWarning] = useState<string | undefined>()
+  const [searched, setSearched] = useState(false)
 
-  const series = useMemo(() => getPriceSeries(interval), [interval])
-  const latest = useMemo(() => getLatestPrice(interval), [interval])
-  const change = useMemo(() => getChange(interval), [interval])
-  const news = useMemo(() => getNewsForDate(activeDate), [activeDate])
+  useEffect(() => {
+    const trimmed = query.trim()
+    if (trimmed.length < 1) {
+      setResults([])
+      setSearched(false)
+      setWarning(undefined)
+      setLoading(false)
+      return
+    }
 
-  const isUp = change.absolute >= 0
+    let cancelled = false
+    const handle = window.setTimeout(() => {
+      setLoading(true)
+      void searchTickerSymbols({ data: { query: trimmed } })
+        .then((response) => {
+          if (cancelled) return
+          setResults(response.results)
+          setWarning(response.warning)
+          setSearched(true)
+        })
+        .catch(() => {
+          if (cancelled) return
+          setResults([])
+          setWarning('Search failed. Try again.')
+          setSearched(true)
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false)
+        })
+    }, 220)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(handle)
+    }
+  }, [query])
 
   return (
-    <main className="page">
+    <main className="search-page">
       <div className="page__atmosphere" aria-hidden="true" />
 
-      <section className="hero">
-        <p className="brand">Ticker Pulse</p>
-        <h1 className="hero__symbol">
-          <span className="hero__ticker">{TICKER.symbol}</span>
-          <span className="hero__name">{TICKER.name}</span>
-        </h1>
-        <p className="hero__lede">
-          Scrub the line to read what moved the tape that day. Lift off and the
-          desk snaps back to the latest coverage.
-        </p>
+      <div className="search-shell">
+        <p className="search-brand">Ticker Pulse</p>
+        <p className="search-tagline">Find a symbol. Scrub the tape.</p>
 
-        <div className="hero__quote">
-          <p className="hero__price">
-            ${latest.price.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+        <form
+          className="search-form"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const first = results[0]
+            if (first) {
+              void navigate({
+                to: '/$ticker',
+                params: { ticker: first.ticker },
+              })
+            }
+          }}
+        >
+          <label className="sr-only" htmlFor={inputId}>
+            Search tickers
+          </label>
+          <div className="search-bar">
+            <svg
+              className="search-bar__icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <circle
+                cx="11"
+                cy="11"
+                r="7"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+              />
+              <path
+                d="M16.5 16.5L21 21"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+            </svg>
+            <input
+              id={inputId}
+              className="search-bar__input"
+              type="search"
+              value={query}
+              autoComplete="off"
+              autoFocus
+              placeholder="Search tickers or companies"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+        </form>
+
+        {warning ? (
+          <p className="search-warning" role="status">
+            {warning}
           </p>
-          <p className={isUp ? 'hero__change is-up' : 'hero__change is-down'}>
-            {isUp ? '+' : ''}
-            {change.absolute.toFixed(2)} ({isUp ? '+' : ''}
-            {change.percent.toFixed(2)}%) · {interval}
-          </p>
-          <p className="hero__exchange">
-            {TICKER.exchange} · {TICKER.currency}
-          </p>
+        ) : null}
+
+        <div className="search-results" aria-live="polite">
+          {loading ? <p className="search-status">Searching…</p> : null}
+
+          {!loading && searched && results.length === 0 ? (
+            <p className="search-status">No tickers matched “{query.trim()}”.</p>
+          ) : null}
+
+          {results.length > 0 ? (
+            <ul className="search-list">
+              {results.map((hit) => (
+                <li key={hit.ticker}>
+                  <Link
+                    to="/$ticker"
+                    params={{ ticker: hit.ticker }}
+                    className="search-hit"
+                  >
+                    <span className="search-hit__ticker">{hit.ticker}</span>
+                    <span className="search-hit__name">{hit.name}</span>
+                    <span className="search-hit__meta">
+                      {hit.primaryExchange} · {hit.currency}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
-      </section>
-
-      <section className="chart-section">
-        <div className="chart-section__bar">
-          <h2 className="chart-section__title">Performance</h2>
-          <IntervalSelector
-            value={interval}
-            onChange={(next) => {
-              setInterval(next)
-              setActiveDate(null)
-            }}
-          />
-        </div>
-        <TickerChart
-          data={series}
-          interval={interval}
-          onActiveDateChange={setActiveDate}
-        />
-      </section>
-
-      <NewsPanel
-        items={news.items}
-        focusedDate={news.focusedDate}
-        isFallback={news.isFallback}
-        hasCrosshairFocus={activeDate !== null}
-      />
+      </div>
     </main>
   )
 }
