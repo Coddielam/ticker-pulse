@@ -7,8 +7,17 @@ Search any US ticker, then scrub an interactive Recharts chart with date-linked 
 - Google-like home search at `/`
 - Ticker detail pages at `/$ticker`
 - Interactive line chart across intervals (`1D`, `1W`, `1M`, `3M`, `1Y`, `ALL`)
-- `NewsPanel` accepts `{ ticker, date }` and loads news itself
+- `NewsPanel` accepts `{ ticker, date }` and loads news via TanStack Query
+- Server functions consumed through `queryOptions` + `useQuery` / `useSuspenseQuery`
+- Tailwind CSS with a dark coffee-brown theme
 - Massive Stocks Basic integration with caching + mock fallbacks
+
+## Stack notes
+
+- Server functions live in `src/server/ticker.functions.ts`
+- Query option factories live in `src/queries/ticker.ts`
+- Router wires `QueryClient` via `setupRouterSsrQueryIntegration`
+- Route loaders use `ensureQueryData` for critical ticker SSR data
 
 ## Massive setup (manual)
 
@@ -46,11 +55,12 @@ Open [http://localhost:3000](http://localhost:3000), search a ticker, then open 
 
 ```
 src/
-  components/                 Chart, interval controls, self-fetching NewsPanel
+  components/                 Chart, intervals, NewsPanel (useQuery)
   data/ticker.ts              Types + mock prices/news/search catalog
   lib/massive.server.ts       Massive REST client + cache + fallbacks
+  queries/ticker.ts           queryOptions factories
   server/ticker.functions.ts  TanStack server functions
   routes/
-    index.tsx                 Search home
-    $ticker.tsx               Ticker performance page
+    index.tsx                 Search home (useQuery)
+    $ticker.tsx               Ticker page (ensureQueryData + useQuery)
 ```

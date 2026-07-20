@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import type { TickerSearchHit } from '#/data/ticker'
-import { searchTickerSymbols } from '#/server/ticker.functions'
+import { tickerSearchQueryOptions } from '#/queries/ticker'
 
 export const Route = createFileRoute('/')({
   component: SearchHome,
@@ -11,58 +11,36 @@ function SearchHome() {
   const navigate = useNavigate()
   const inputId = useId()
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<TickerSearchHit[]>([])
-  const [loading, setLoading] = useState(false)
-  const [warning, setWarning] = useState<string | undefined>()
-  const [searched, setSearched] = useState(false)
+  const [debouncedQuery, setDebouncedQuery] = useState('')
 
   useEffect(() => {
-    const trimmed = query.trim()
-    if (trimmed.length < 1) {
-      setResults([])
-      setSearched(false)
-      setWarning(undefined)
-      setLoading(false)
-      return
-    }
-
-    let cancelled = false
     const handle = window.setTimeout(() => {
-      setLoading(true)
-      void searchTickerSymbols({ data: { query: trimmed } })
-        .then((response) => {
-          if (cancelled) return
-          setResults(response.results)
-          setWarning(response.warning)
-          setSearched(true)
-        })
-        .catch(() => {
-          if (cancelled) return
-          setResults([])
-          setWarning('Search failed. Try again.')
-          setSearched(true)
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false)
-        })
+      setDebouncedQuery(query.trim())
     }, 220)
-
-    return () => {
-      cancelled = true
-      window.clearTimeout(handle)
-    }
+    return () => window.clearTimeout(handle)
   }, [query])
 
-  return (
-    <main className="search-page">
-      <div className="page__atmosphere" aria-hidden="true" />
+  const searchQuery = useQuery(tickerSearchQueryOptions(debouncedQuery))
+  const results = searchQuery.data?.results ?? []
+  const warning = searchQuery.isError
+    ? 'Search failed. Try again.'
+    : searchQuery.data?.warning
+  const searched = debouncedQuery.length > 0 && !searchQuery.isFetching
 
-      <div className="search-shell">
-        <p className="search-brand">Ticker Pulse</p>
-        <p className="search-tagline">Find a symbol. Scrub the tape.</p>
+  return (
+    <main className="relative isolate grid min-h-dvh place-items-center px-4 py-8 pb-16">
+      <Atmosphere />
+
+      <div className="animate-rise w-full max-w-xl text-center">
+        <p className="font-display mb-2 text-[clamp(3rem,9vw,4.75rem)] leading-[0.95] font-bold tracking-[-0.03em] text-caramel">
+          Ticker Pulse
+        </p>
+        <p className="mb-7 text-[1.05rem] text-cream-muted">
+          Find a symbol. Scrub the tape.
+        </p>
 
         <form
-          className="search-form"
+          className="mx-auto mb-4"
           role="search"
           onSubmit={(event) => {
             event.preventDefault()
@@ -78,9 +56,9 @@ function SearchHome() {
           <label className="sr-only" htmlFor={inputId}>
             Search tickers
           </label>
-          <div className="search-bar">
+          <div className="flex w-full items-center gap-3 border border-coffee-600 bg-coffee-850 px-4 py-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.35)] transition-[border-color,box-shadow] focus-within:border-caramel/50 focus-within:shadow-[0_18px_50px_rgba(0,0,0,0.5)]">
             <svg
-              className="search-bar__icon"
+              className="size-[1.15rem] shrink-0 text-cream-muted"
               viewBox="0 0 24 24"
               aria-hidden="true"
             >
@@ -102,7 +80,7 @@ function SearchHome() {
             </svg>
             <input
               id={inputId}
-              className="search-bar__input"
+              className="min-w-0 flex-1 border-0 bg-transparent text-[1.05rem] text-cream outline-none placeholder:text-cream-muted/70"
               type="search"
               value={query}
               autoComplete="off"
@@ -114,30 +92,36 @@ function SearchHome() {
         </form>
 
         {warning ? (
-          <p className="search-warning" role="status">
+          <p className="mt-3 text-sm text-down" role="status">
             {warning}
           </p>
         ) : null}
 
-        <div className="search-results" aria-live="polite">
-          {loading ? <p className="search-status">Searching…</p> : null}
+        <div className="mt-4 text-left" aria-live="polite">
+          {searchQuery.isFetching ? (
+            <p className="m-0 text-sm text-cream-muted">Searching…</p>
+          ) : null}
 
-          {!loading && searched && results.length === 0 ? (
-            <p className="search-status">No tickers matched “{query.trim()}”.</p>
+          {searched && results.length === 0 ? (
+            <p className="m-0 text-sm text-cream-muted">
+              No tickers matched “{debouncedQuery}”.
+            </p>
           ) : null}
 
           {results.length > 0 ? (
-            <ul className="search-list">
+            <ul className="m-0 list-none border border-coffee-600 bg-coffee-850 p-0 shadow-[0_18px_50px_rgba(0,0,0,0.35)]">
               {results.map((hit) => (
-                <li key={hit.ticker}>
+                <li key={hit.ticker} className="border-b border-coffee-700 last:border-b-0">
                   <Link
                     to="/$ticker"
                     params={{ ticker: hit.ticker }}
-                    className="search-hit"
+                    className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-4 gap-y-1 px-4 py-3.5 text-inherit no-underline transition-colors hover:bg-coffee-700/70 focus-visible:bg-coffee-700/70 focus-visible:outline-none"
                   >
-                    <span className="search-hit__ticker">{hit.ticker}</span>
-                    <span className="search-hit__name">{hit.name}</span>
-                    <span className="search-hit__meta">
+                    <span className="font-mono font-medium tracking-wide text-caramel">
+                      {hit.ticker}
+                    </span>
+                    <span className="truncate text-cream">{hit.name}</span>
+                    <span className="font-mono text-[0.72rem] text-cream-muted">
                       {hit.primaryExchange} · {hit.currency}
                     </span>
                   </Link>
@@ -148,5 +132,16 @@ function SearchHome() {
         </div>
       </div>
     </main>
+  )
+}
+
+function Atmosphere() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_80%_50%_at_12%_-8%,rgba(208,137,69,0.18),transparent_55%),radial-gradient(ellipse_55%_40%_at_90%_8%,rgba(139,99,66,0.16),transparent_50%),linear-gradient(165deg,#1c1511_0%,#140f0c_48%,#241c16_100%)]"
+    >
+      <div className="absolute inset-0 opacity-30 [background-image:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27120%27 height=%27120%27 viewBox=%270 0 120 120%27%3E%3Cpath d=%27M0 60h120M60 0v120%27 stroke=%27%23d08945%27 stroke-opacity=%270.08%27 stroke-width=%271%27 fill=%27none%27/%3E%3C/svg%3E')]" />
+    </div>
   )
 }

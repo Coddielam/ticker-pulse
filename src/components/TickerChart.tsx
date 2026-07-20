@@ -21,6 +21,13 @@ type TooltipPayload = {
   value?: number
 }
 
+const CHART = {
+  line: '#d08945',
+  grid: 'rgba(201, 184, 166, 0.12)',
+  tick: '#c9b8a6',
+  activeFill: '#1c1511',
+} as const
+
 function ChartTooltip({
   active,
   payload,
@@ -35,12 +42,12 @@ function ChartTooltip({
   if (!point) return null
 
   return (
-    <div className="chart-tooltip">
-      <p className="chart-tooltip__label">{label}</p>
-      <p className="chart-tooltip__price">
+    <div className="border-0 bg-coffee-950 px-2.5 py-2 text-cream shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+      <p className="m-0 mb-0.5 text-xs text-cream-muted">{label}</p>
+      <p className="m-0 font-mono text-base font-medium">
         ${point.price.toLocaleString('en-US', { minimumFractionDigits: 2 })}
       </p>
-      <p className="chart-tooltip__meta">
+      <p className="mt-0.5 mb-0 font-mono text-[0.72rem] text-cream-muted">
         Vol {(point.volume / 1_000_000).toFixed(1)}M
       </p>
     </div>
@@ -65,13 +72,13 @@ function CrosshairCursor({
   if (!point || width == null || height == null) return null
 
   return (
-    <g className="chart-crosshair" pointerEvents="none">
+    <g pointerEvents="none">
       <line
         x1={point.x}
         y1={top}
         x2={point.x}
         y2={top + height}
-        stroke="#0d7377"
+        stroke={CHART.line}
         strokeWidth={1}
         strokeDasharray="4 4"
       />
@@ -80,7 +87,7 @@ function CrosshairCursor({
         y1={point.y}
         x2={left + width}
         y2={point.y}
-        stroke="#0d7377"
+        stroke={CHART.line}
         strokeWidth={1}
         strokeDasharray="4 4"
       />
@@ -106,7 +113,7 @@ export function TickerChart({ data, interval, onActiveDateChange }: Props) {
   }, [data.length])
 
   return (
-    <div className="chart-shell">
+    <div className="h-[clamp(260px,42vw,380px)] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={data}
@@ -120,13 +127,17 @@ export function TickerChart({ data, interval, onActiveDateChange }: Props) {
           onMouseLeave={() => onActiveDateChange(null)}
         >
           <CartesianGrid
-            stroke="rgba(26, 46, 42, 0.08)"
+            stroke={CHART.grid}
             strokeDasharray="3 6"
             vertical={false}
           />
           <XAxis
             dataKey="label"
-            tick={{ fill: '#4a635c', fontSize: 12, fontFamily: 'IBM Plex Mono, monospace' }}
+            tick={{
+              fill: CHART.tick,
+              fontSize: 12,
+              fontFamily: 'IBM Plex Mono, monospace',
+            }}
             tickLine={false}
             axisLine={false}
             interval={tickInterval}
@@ -134,7 +145,11 @@ export function TickerChart({ data, interval, onActiveDateChange }: Props) {
           />
           <YAxis
             domain={yDomain}
-            tick={{ fill: '#4a635c', fontSize: 12, fontFamily: 'IBM Plex Mono, monospace' }}
+            tick={{
+              fill: CHART.tick,
+              fontSize: 12,
+              fontFamily: 'IBM Plex Mono, monospace',
+            }}
             tickLine={false}
             axisLine={false}
             width={56}
@@ -148,14 +163,14 @@ export function TickerChart({ data, interval, onActiveDateChange }: Props) {
           <Line
             type="monotone"
             dataKey="price"
-            stroke="#0d7377"
+            stroke={CHART.line}
             strokeWidth={2.25}
             dot={false}
             activeDot={{
               r: 5,
-              stroke: '#0d7377',
+              stroke: CHART.line,
               strokeWidth: 2,
-              fill: '#f3f8f6',
+              fill: CHART.activeFill,
             }}
             animationDuration={650}
             animationEasing="ease-out"
