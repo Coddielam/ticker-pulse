@@ -8,11 +8,7 @@ type Props = {
 
 export function IntervalSelector({ value, onChange }: Props) {
   return (
-    <div
-      className="interval-selector"
-      role="tablist"
-      aria-label="Chart time interval"
-    >
+    <div className="flex flex-wrap gap-1" role="tablist" aria-label="Chart time interval">
       {INTERVALS.map((interval) => {
         const active = interval === value
         return (
@@ -21,7 +17,11 @@ export function IntervalSelector({ value, onChange }: Props) {
             type="button"
             role="tab"
             aria-selected={active}
-            className={active ? 'interval-btn is-active' : 'interval-btn'}
+            className={
+              active
+                ? 'bg-caramel px-2.5 py-1.5 font-mono text-xs font-medium tracking-wide text-coffee-950 transition-colors'
+                : 'bg-transparent px-2.5 py-1.5 font-mono text-xs font-medium tracking-wide text-cream-muted transition-colors hover:bg-coffee-700/60 hover:text-cream'
+            }
             onClick={() => onChange(interval)}
           >
             {interval}
