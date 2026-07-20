@@ -61,15 +61,34 @@ function CrosshairCursor({
   height,
   left = 0,
   top = 0,
+  payload,
+  // Passed by us:
+  yDomain,
 }: {
   points?: Array<{ x: number; y: number }>
   width?: number
   height?: number
   left?: number
   top?: number
+  payload?: Array<{ value?: number; payload?: PricePoint }>
+  // Passed by us:
+  yDomain?: [number, number]
 }) {
   const point = points?.[0]
-  if (!point || width == null || height == null) return null
+  const price =
+    payload?.[0]?.value ?? payload?.[0]?.payload?.price ?? null
+
+  const canDrawVertical =
+    point != null && width != null && height != null
+  const canDrawHorizontal =
+    canDrawVertical && price != null && yDomain != null
+
+  const priceY = canDrawHorizontal
+    ? top +
+      ((yDomain[1] - price) / (yDomain[1] - yDomain[0])) * height
+    : null
+
+  if (!canDrawVertical) return null
 
   return (
     <g pointerEvents="none">
@@ -82,15 +101,17 @@ function CrosshairCursor({
         strokeWidth={1}
         strokeDasharray="4 4"
       />
-      <line
-        x1={left}
-        y1={point.y}
-        x2={left + width}
-        y2={point.y}
-        stroke={CHART.line}
-        strokeWidth={1}
-        strokeDasharray="4 4"
-      />
+      {priceY != null ? (
+        <line
+          x1={left}
+          y1={priceY}
+          x2={left + width!}
+          y2={priceY}
+          stroke={CHART.line}
+          strokeWidth={1}
+          strokeDasharray="4 4"
+        />
+      ) : null}
     </g>
   )
 }
@@ -157,7 +178,7 @@ export function TickerChart({ data, interval, onActiveDateChange }: Props) {
           />
           <Tooltip
             content={<ChartTooltip />}
-            cursor={<CrosshairCursor />}
+            cursor={<CrosshairCursor yDomain={yDomain} />}
             isAnimationActive={false}
           />
           <Line
