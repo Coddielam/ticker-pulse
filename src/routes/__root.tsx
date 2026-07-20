@@ -15,12 +15,12 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'Ticker Pulse · NVDA',
+        title: 'Ticker Pulse',
       },
       {
         name: 'description',
         content:
-          'Interactive ticker performance chart with date-linked market news.',
+          'Search a ticker, scrub performance, and read date-linked market news.',
       },
     ],
     links: [

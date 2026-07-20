@@ -23,12 +23,67 @@ export type TickerMeta = {
   currency: string
 }
 
+export type TickerSearchHit = {
+  ticker: string
+  name: string
+  market: string
+  primaryExchange: string
+  currency: string
+}
+
 export const TICKER: TickerMeta = {
   symbol: 'NVDA',
   name: 'NVIDIA Corporation',
   exchange: 'NASDAQ',
   currency: 'USD',
 }
+
+/** Small offline catalog used when Massive search is unavailable. */
+export const MOCK_TICKERS: TickerMeta[] = [
+  TICKER,
+  {
+    symbol: 'AAPL',
+    name: 'Apple Inc.',
+    exchange: 'NASDAQ',
+    currency: 'USD',
+  },
+  {
+    symbol: 'MSFT',
+    name: 'Microsoft Corporation',
+    exchange: 'NASDAQ',
+    currency: 'USD',
+  },
+  {
+    symbol: 'GOOGL',
+    name: 'Alphabet Inc. Class A',
+    exchange: 'NASDAQ',
+    currency: 'USD',
+  },
+  {
+    symbol: 'AMZN',
+    name: 'Amazon.com Inc.',
+    exchange: 'NASDAQ',
+    currency: 'USD',
+  },
+  {
+    symbol: 'META',
+    name: 'Meta Platforms Inc.',
+    exchange: 'NASDAQ',
+    currency: 'USD',
+  },
+  {
+    symbol: 'TSLA',
+    name: 'Tesla Inc.',
+    exchange: 'NASDAQ',
+    currency: 'USD',
+  },
+  {
+    symbol: 'JPM',
+    name: 'JPMorgan Chase & Co.',
+    exchange: 'NYSE',
+    currency: 'USD',
+  },
+]
 
 export const INTERVALS: TimeInterval[] = ['1D', '1W', '1M', '3M', '1Y', 'ALL']
 
